@@ -1,0 +1,22 @@
+{
+  "db": {
+    "sesi": [
+      {
+        "id": 1,
+        "nama_sampel": "Tanpa nama",
+        "catatan": "",
+        "area_cm2": 1.12,
+        "dibuat": "5/6/2026, 14.51.16"
+      }
+    ],
+    "blanko": [],
+    "teer": [],
+    "rawdata": []
+  },
+  "idCounters": {
+    "sesi": 1,
+    "blanko": 0,
+    "teer": 0,
+    "rawdata": 0
+  }
+}
