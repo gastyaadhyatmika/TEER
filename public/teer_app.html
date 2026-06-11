@@ -703,6 +703,7 @@ tr:hover td { background: var(--surface2); }
         <span class="chart-legend">
           <span class="legend-dot" style="background:#c0392b"></span>R raw
           <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>Moving avg
+          <span class="legend-dot" style="background:#1a7a4a;margin-left:10px"></span>R calibrated
         </span>
       </div>
     </div>
@@ -792,6 +793,7 @@ tr:hover td { background: var(--surface2); }
         <span class="chart-legend">
           <span class="legend-dot" style="background:#c0392b"></span>R raw
           <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>Moving avg
+          <span class="legend-dot" style="background:#1a7a4a;margin-left:10px"></span>R calibrated
         </span>
         <button class="sm" onclick="pauseMeasure()" id="pauseBtn">⏸ Pause</button>
         <button class="sm danger" onclick="clearChartS()">Reset</button>
@@ -858,6 +860,7 @@ tr:hover td { background: var(--surface2); }
           <span class="chart-legend">
             <span class="legend-dot" style="background:#c0392b"></span>R raw
             <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>Moving avg
+            <span class="legend-dot" style="background:#1a7a4a;margin-left:10px"></span>R calibrated
           </span>
         </div>
         <div class="chart-canvas-wrap">
@@ -895,15 +898,23 @@ let resultsChart = null;
 const API = 'http://localhost:3000/api';
 
 const MAX = 200;
-const bLabels = [], bRaw = [], bMa = [];
+const MA_WIN = 5;
+const bLabels = [], bRaw = [], bMa = [], bCal = [];
+const bMaBuf = [];
 let bCount = 0;
 
 function getWell(id) {
   if (!wellsData[id]) {
-    wellsData[id] = { labels: [], raw: [], ma: [], vpl: [], allData: [], count: 0,
-                      selFrom: null, selTo: null, teerResult: null };
+    wellsData[id] = { labels: [], raw: [], ma: [], cal: [], vpl: [], allData: [], count: 0,
+                      selFrom: null, selTo: null, teerResult: null, maBuf: [] };
   }
   return wellsData[id];
+}
+
+function computeMA(buf, val) {
+  buf.push(val);
+  if (buf.length > MA_WIN) buf.shift();
+  return buf.reduce((s, v) => s + v, 0) / buf.length;
 }
 
 // ── Chart B ──
@@ -912,8 +923,9 @@ const chartB = new Chart(document.getElementById('chartB'), {
   data: {
     labels: bLabels,
     datasets: [
-      { label: 'R raw', data: bRaw, borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false, borderDash: [4,2], spanGaps: true },
-      { label: 'Moving avg', data: bMa, borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+      { label: 'R raw',       data: bRaw, borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+      { label: 'Moving avg',  data: bMa,  borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true },
+      { label: 'R calibrated',data: bCal, borderColor: '#1a7a4a', backgroundColor: 'rgba(26,122,74,0.06)',  borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, spanGaps: true }
     ]
   },
   options: chartOpts('Blanko')
@@ -925,8 +937,9 @@ const chartS = new Chart(document.getElementById('chartS'), {
   data: {
     labels: [],
     datasets: [
-      { label: 'R raw', data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false, borderDash: [4,2], spanGaps: true },
-      { label: 'Moving avg', data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+      { label: 'R raw',       data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+      { label: 'Moving avg',  data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true },
+      { label: 'R calibrated',data: [], borderColor: '#1a7a4a', backgroundColor: 'rgba(26,122,74,0.06)',  borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, spanGaps: true }
     ]
   },
   options: chartOpts('Sel')
@@ -940,8 +953,9 @@ function getResultsChart() {
     data: {
       labels: [],
       datasets: [
-        { label: 'R raw', data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false, borderDash: [4,2], spanGaps: true },
-        { label: 'Moving avg', data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+        { label: 'R raw',       data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+        { label: 'Moving avg',  data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true },
+        { label: 'R calibrated',data: [], borderColor: '#1a7a4a', backgroundColor: 'rgba(26,122,74,0.06)',  borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, spanGaps: true }
       ]
     },
     options: chartOpts('Hasil')
@@ -963,15 +977,18 @@ function chartOpts(id) {
 }
 
 // ── Push data ──
-function pushData(raw, ma, vpl) {
+function pushData(raw, cal, vpl) {
   if (paused) return;
   const t = new Date().toLocaleTimeString('id-ID', { hour12: false });
 
   if (activeMode === 'blanko') {
     bCount++;
-    if (bLabels.length >= MAX) { bLabels.shift(); bRaw.shift(); bMa.shift(); }
+    const ma = computeMA(bMaBuf, raw);
+    if (bLabels.length >= MAX) { bLabels.shift(); bRaw.shift(); bMa.shift(); bCal.shift(); }
     bLabels.push(bCount);
-    bRaw.push(raw); bMa.push(ma > 0 ? ma : null);
+    bRaw.push(raw);
+    bMa.push(ma > 0 ? ma : null);
+    bCal.push(cal > 0 ? cal : null);
     chartB.update('none');
     document.getElementById('bValRaw').innerHTML = raw.toFixed(1) + '<span class="metric-unit"> Ω</span>';
     document.getElementById('bValMa').innerHTML  = ma.toFixed(1)  + '<span class="metric-unit"> Ω</span>';
@@ -980,12 +997,14 @@ function pushData(raw, ma, vpl) {
   } else {
     const w = getWell(activeWell);
     w.count++;
-    if (w.labels.length >= MAX) { w.labels.shift(); w.raw.shift(); w.ma.shift(); w.vpl.shift(); w.allData.shift(); }
+    const ma = computeMA(w.maBuf, raw);
+    if (w.labels.length >= MAX) { w.labels.shift(); w.raw.shift(); w.ma.shift(); w.cal.shift(); w.vpl.shift(); w.allData.shift(); }
     w.labels.push(w.count);
     w.raw.push(raw > 0 ? raw : null);
     w.ma.push(ma > 0 ? ma : null);
+    w.cal.push(cal > 0 ? cal : null);
     w.vpl.push(vpl);
-    w.allData.push({ waktu: t, idx: w.count, R_raw: raw, R_ma: ma, Vplateau: vpl });
+    w.allData.push({ waktu: t, idx: w.count, R_raw: raw, R_cal: cal, R_ma: ma, Vplateau: vpl });
     chartS.update('none');
     document.getElementById('sValRaw').innerHTML = raw.toFixed(1) + '<span class="metric-unit"> Ω</span>';
     document.getElementById('sValMa').innerHTML  = ma.toFixed(1)  + '<span class="metric-unit"> Ω</span>';
@@ -998,12 +1017,15 @@ function pushData(raw, ma, vpl) {
 function parseLine(line) {
   line = line.replace(/\r/g,'').trim();
   if (!line) return;
-  // Format 1: R_raw:x,R_ma:x,Vpl:x
-  let m = line.match(/R_raw:([\d.]+),R_ma:([\d.]+),Vpl:([\d.]+)/);
+  // Format utama: R_raw=x Ohm | R_cal=x Ohm | MovAvg_cal=x Ohm | Vplateau=x
+  let m = line.match(/R_raw=([\d.]+)\s*Ohm\s*\|\s*R_cal=([\d.]+)\s*Ohm.*Vplateau=([\d.]+)/);
   if (m) { pushData(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])); return; }
-  // Format 2: R_raw=x Ohm | MovAvg=x Ohm | Vplateau=x
+  // Legacy: R_raw:x,R_ma:x,Vpl:x
+  m = line.match(/R_raw:([\d.]+),R_ma:([\d.]+),Vpl:([\d.]+)/);
+  if (m) { pushData(parseFloat(m[1]), 0, parseFloat(m[3])); return; }
+  // Legacy: R_raw=x Ohm | MovAvg=x Ohm | Vplateau=x
   m = line.match(/R_raw=([\d.]+)\s*Ohm.*MovAvg=([\d.]+)\s*Ohm.*Vplateau=([\d.]+)/);
-  if (m) { pushData(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])); return; }
+  if (m) { pushData(parseFloat(m[1]), 0, parseFloat(m[3])); return; }
 }
 
 // ── Serial ──
@@ -1112,9 +1134,10 @@ function renderWellGrid(containerId, activeId, onClickFn) {
 function selectWell(id) {
   activeWell = id;
   const w = getWell(id);
-  chartS.data.labels         = w.labels;
+  chartS.data.labels           = w.labels;
   chartS.data.datasets[0].data = w.raw;
   chartS.data.datasets[1].data = w.ma;
+  chartS.data.datasets[2].data = w.cal;
   chartS.update('none');
   document.getElementById('sValRaw').innerHTML   = '—<span class="metric-unit"> Ω</span>';
   document.getElementById('sValMa').innerHTML    = '—<span class="metric-unit"> Ω</span>';
@@ -1138,9 +1161,10 @@ function selectResultsWell(id) {
   detail.style.display = 'block';
   document.getElementById('resultChartTitle').textContent = `Well ${id} — data pengukuran`;
   const rc = getResultsChart();
-  rc.data.labels          = [...w.labels];
+  rc.data.labels           = [...w.labels];
   rc.data.datasets[0].data = [...w.raw];
   rc.data.datasets[1].data = [...w.ma];
+  rc.data.datasets[2].data = [...(w.cal || [])];
   rc.update();
   const name = document.getElementById('inputSampleName').value || 'Sampel';
   document.getElementById('resultSampleLabel').textContent = `${name} — Well ${id}`;
@@ -1202,7 +1226,7 @@ async function saveSetup() {
 
 // ── Drag selection — shared logic ──
 function indexToPx(canvas, idx, key) {
-  const labels = key === 'b' ? bLabels : sLabels;
+  const labels = key === 'b' ? bLabels : getWell(activeWell).labels;
   const total  = labels.length;
   const chart  = key === 'b' ? chartB : chartS;
   const area   = chart.chartArea;
@@ -1270,7 +1294,7 @@ function initDrag(canvasId, overlayId, key, fromId, toId) {
 }
 
 function pxToIndex(canvas, px, key) {
-  const labels = key === 'b' ? bLabels : sLabels;
+  const labels = key === 'b' ? bLabels : getWell(activeWell).labels;
   const total  = labels.length;
   if (total === 0) return 0;
   const chart  = key === 'b' ? chartB : chartS;
@@ -1301,7 +1325,7 @@ function updateOverlayFromIndex(canvasId, overlayId, key, from, to) {
   const overlay = document.getElementById(overlayId);
   const area    = chart.chartArea;
   if (!area) return;
-  const labels  = key === 'b' ? bLabels : sLabels;
+  const labels  = key === 'b' ? bLabels : getWell(activeWell).labels;
   const total   = labels.length;
   if (total === 0) return;
   if (total === 1) { overlay.style.display = 'block'; overlay.style.left = area.left + 'px'; overlay.style.width = '0px'; return; }
@@ -1337,10 +1361,11 @@ function calcSelectionB() {
 }
 
 function calcSelectionS() {
+  const wMa = getWell(activeWell).ma;
   const f = selStart.s ?? 0;
-  const t = selEnd.s   ?? sMa.length - 1;
-  if (sMa.length === 0 || f > t) return;
-  const slice = sMa.slice(f, t + 1).filter(v => v > 0);
+  const t = selEnd.s   ?? wMa.length - 1;
+  if (wMa.length === 0 || f > t) return;
+  const slice = wMa.slice(f, t + 1).filter(v => v > 0);
   if (slice.length === 0) return;
   const avgR = slice.reduce((a, b) => a + b, 0) / slice.length;
   const sdR  = stdDev(slice, avgR);
@@ -1457,7 +1482,8 @@ function clearResults() {
 
 // ── Clear & pause ──
 function clearChartB() {
-  bLabels.length = 0; bRaw.length = 0; bMa.length = 0; bCount = 0;
+  bLabels.length = 0; bRaw.length = 0; bMa.length = 0; bCal.length = 0; bCount = 0;
+  bMaBuf.length = 0;
   chartB.update();
   document.getElementById('selOverlayB').style.display = 'none';
   document.getElementById('blankoResultCard').style.display = 'none';
@@ -1465,12 +1491,13 @@ function clearChartB() {
 
 function clearChartS() {
   const w = getWell(activeWell);
-  w.labels.length = 0; w.raw.length = 0; w.ma.length = 0;
+  w.labels.length = 0; w.raw.length = 0; w.ma.length = 0; w.cal.length = 0;
   w.vpl.length = 0; w.allData.length = 0; w.count = 0;
-  w.selFrom = null; w.selTo = null;
-  chartS.data.labels          = w.labels;
+  w.selFrom = null; w.selTo = null; w.maBuf = [];
+  chartS.data.labels           = w.labels;
   chartS.data.datasets[0].data = w.raw;
   chartS.data.datasets[1].data = w.ma;
+  chartS.data.datasets[2].data = w.cal;
   chartS.update();
   document.getElementById('selOverlayS').style.display = 'none';
   document.getElementById('teerPreview').style.display = 'none';
