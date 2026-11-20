@@ -1,0 +1,81 @@
+/* TEER Mobile: penyesuaian tampilan untuk HP. Dimuat paling akhir. */
+
+/* Baud rate tidak berlaku untuk Bluetooth/demo, menu desktop diganti tombol di layar */
+#baudSelect, .menubar { display: none !important; }
+
+html, body { overscroll-behavior: none; }
+input, select, textarea { font-size: 16px; } /* cegah auto-zoom di Android/iOS */
+button { touch-action: manipulation; }
+
+.chart-canvas-wrap canvas { touch-action: pan-y; }
+
+.src-list { display: grid; gap: 8px; margin: 12px 0 10px; }
+.src-item { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; text-align: left; width: 100%;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.src-item:not(:disabled):active { background: #eef3fd; border-color: var(--blue); }
+.src-item:disabled { opacity: 0.55; }
+.src-ic { font-size: 22px; text-align: center; }
+.src-t { display: block; font-weight: 600; font-size: 14px; }
+.src-d { display: block; font-size: 12px; color: var(--text3); line-height: 1.4; }
+.linkish { border: none; background: none; color: var(--blue); font-size: 12px; padding: 4px 0; text-decoration: underline; }
+
+@media (max-width: 760px) {
+  header { padding: 0 12px !important; gap: 8px; flex-basis: 56px; }
+  .logo-sub { display: none; }
+  .logo-name { font-size: 14px; white-space: nowrap; }
+  .header-status { gap: 6px; min-width: 0; }
+  .status-badge { max-width: 46vw; min-width: 0; overflow: hidden; }
+  #statusText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #connectBtn { padding: 0 12px; height: 34px; }
+
+  .tab-nav { padding: 0 6px; overflow-x: auto; scrollbar-width: none; }
+  .tab-nav::-webkit-scrollbar { display: none; }
+  .tab-btn { padding: 11px 10px; font-size: 12.5px; }
+  .tab-home-btn { margin-right: 6px; padding: 5px 9px; flex: 0 0 auto; }
+
+  main { padding: 14px 12px 40px; }
+  .card { padding: 16px 14px; }
+  .form-grid { grid-template-columns: 1fr; gap: 0; }
+  .metrics { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .metric-value { font-size: 18px; }
+  .chart-canvas-wrap { height: 230px; }
+  .chart-header { flex-wrap: wrap; gap: 8px; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .sep { display: none; }
+  .toolbar > button { width: 100%; }
+  .range-row { flex-wrap: wrap; }
+  .well-btn { width: 42px; height: 42px; }
+  .result-big { font-size: 34px !important; line-height: 1.15; }
+  .result-formula { font-size: 11px; overflow-wrap: anywhere; }
+  table { font-size: 12px; }
+  .card:has(table) { overflow-x: auto; }
+
+  .home-inner { padding: 26px 14px 30px; }
+  .home-hello h1 { font-size: 22px; }
+  .home-card { padding: 20px 18px; }
+
+  .hist-top { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hist-top-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hist-top-actions button { flex: 1 1 auto; }
+  .hist-wrap { grid-template-columns: 1fr; }
+  .hist-side { position: static; max-height: none; }
+  .hist-list { max-height: 42vh; }
+  .hd-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hd-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .modal-ov { padding: 12px; align-items: flex-end; }
+  .modal { width: 100%; }
+  .modal-foot button { flex: 1; }
+  .recent-item { grid-template-columns: minmax(0,1fr) auto; row-gap: 2px; }
+  .recent-item .ri-date { grid-column: 1 / -1; }
+  .recent-item .ri-go { display: none; }
+  #toastRoot { left: 12px; right: 12px; bottom: 12px; }
+  .toast { max-width: none; }
+}
+.src-item { height: auto; min-height: 0; white-space: normal; line-height: 1.3; }
+.src-item > span { min-width: 0; }
+.src-d { overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .logo-name { display: none; }
+  .status-badge { max-width: 62vw; }
+}

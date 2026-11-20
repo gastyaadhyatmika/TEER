@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TEER Analyzer</string>
+    <string name="title_activity_main">TEER Analyzer</string>
+    <string name="package_name">id.ac.itb.teer.mobile</string>
+    <string name="custom_url_scheme">id.ac.itb.teer.mobile</string>
+</resources>

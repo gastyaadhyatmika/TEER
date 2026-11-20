@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TEER Analyzer</title>
+<script src="vendor/chart.umd.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<style>
+@import url('vendor/fonts.css');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface2: #f0efe9;
+  --border: #e2e0d8;
+  --border2: #ccc9be;
+  --text: #1a1916;
+  --text2: #6b6860;
+  --text3: #9e9b93;
+  --blue: #2156c9;
+  --blue-light: #eef2fc;
+  --green: #1a7a4a;
+  --green-light: #eaf5ef;
+  --amber: #b45309;
+  --amber-light: #fef3e2;
+  --red: #c0392b;
+  --red-light: #fdf0ee;
+  --accent: #2156c9;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ── Header ── */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-mark {
+  width: 28px; height: 28px;
+  background: var(--text);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.logo-mark svg { width: 16px; height: 16px; }
+
+.logo-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.logo-sub {
+  font-size: 11px;
+  color: var(--text3);
+  font-weight: 400;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--mono);
+  background: var(--surface2);
+  color: var(--text2);
+  border: 1px solid var(--border);
+}
+
+.status-badge.connected { background: var(--green-light); color: var(--green); border-color: #a7d9be; }
+.status-badge.error { background: var(--red-light); color: var(--red); border-color: #f5c2bc; }
+
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-dot.pulse { animation: pulse 1.4s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── Tab nav ── */
+.tab-nav {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  display: flex;
+  gap: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.tab-btn {
+  padding: 12px 20px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+.tab-num {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--surface2);
+  color: var(--text3);
+  font-size: 10px;
+  font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+}
+
+.tab-btn.active .tab-num { background: var(--blue); color: #fff; }
+.tab-btn.done .tab-num { background: var(--green); color: #fff; }
+
+/* ── Main layout ── */
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 32px;
+  position: relative;
+  z-index: 2;
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Form elements ── */
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+  margin-bottom: 5px;
+}
+
+input[type="number"], input[type="text"], input[type="search"], input[type="date"], select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: var(--mono);
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+input[type="number"]:focus, input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(33,86,201,0.08);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-group { margin-bottom: 14px; }
+.form-hint { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+/* ── Buttons ── */
+button {
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 16px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+button:hover { background: var(--surface2); border-color: var(--border2); }
+button:active { transform: scale(0.98); }
+
+button.primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+button.primary:hover { background: #1a46a8; }
+
+button.success {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+button.success:hover { background: #145e39; }
+
+button.danger { border-color: #f5c2bc; color: var(--red); }
+button.danger:hover { background: var(--red-light); }
+
+button.sm { height: 30px; padding: 0 12px; font-size: 12px; }
+
+/* ── Metric cards ── */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.metric.highlight {
+  background: var(--red-light);
+  border-color: #f5c2bc;
+}
+
+.metric-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+
+.metric-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  font-family: var(--mono);
+  line-height: 1.1;
+}
+
+.metric.highlight .metric-value { color: var(--red); }
+.metric-unit { font-size: 12px; color: var(--text3); font-weight: 400; }
+.metric-sub { font-size: 10px; color: var(--text3); margin-top: 3px; font-family: var(--mono); }
+
+/* ── Toolbar ── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.sep { width: 1px; height: 22px; background: var(--border); }
+
+/* ── Chart wrap ── */
+.chart-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+  position: relative;
+}
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Selection overlay */
+#selectionOverlay {
+  position: absolute;
+  top: 0; bottom: 0;
+  background: rgba(33,86,201,0.1);
+  border-left: 2px solid var(--blue);
+  border-right: 2px solid var(--blue);
+  pointer-events: none;
+  display: none;
+  z-index: 5;
+}
+
+.drag-hint {
+  font-size: 11px;
+  color: var(--text3);
+  text-align: center;
+  margin-top: 6px;
+  font-family: var(--mono);
+}
+
+/* ── Range inputs ── */
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.range-input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.range-input-group input {
+  width: 70px;
+  height: 32px;
+  font-size: 12px;
+}
+
+/* ── Result card ── */
+.result-card {
+  background: linear-gradient(135deg, #f0f4ff 0%, #eaf5ef 100%);
+  border: 1px solid #b8caf5;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+.result-big {
+  font-size: 48px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: var(--blue);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.result-unit { font-size: 18px; color: var(--text2); font-weight: 400; }
+.result-formula { font-size: 12px; color: var(--text2); font-family: var(--mono); margin-top: 8px; }
+
+/* ── Log ── */
+.log-wrap {
+  background: #1a1916;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.log-header {
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #2d2b27;
+}
+
+.log-title { font-size: 11px; color: #666; font-family: var(--mono); }
+
+#logBox {
+  padding: 10px 14px;
+  max-height: 120px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.8;
+  color: #9e9b93;
+}
+
+#logBox p { margin: 0; }
+.log-ok { color: #4ade80; }
+.log-err { color: #f87171; }
+.log-data { color: #60a5fa; }
+
+/* ── Blank summary ── */
+.blanko-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--amber-light);
+  border: 1px solid #fcd28a;
+  border-radius: 8px;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--amber);
+}
+
+/* ── Info box ── */
+.info-box {
+  background: var(--red-light);
+  border: 1px solid #b8caf5;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: #1a46a8;
+  margin-bottom: 14px;
+}
+
+.info-box strong { font-weight: 600; }
+
+/* ── Step indicator ── */
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.step-item.active { color: var(--blue); font-weight: 500; }
+.step-item.done { color: var(--green); }
+
+.step-circle {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--mono);
+  flex-shrink: 0;
+}
+
+.step-item.done .step-circle { background: var(--green); border-color: var(--green); color: #fff; }
+.step-item.active .step-circle { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+.step-line { flex: 1; height: 1px; background: var(--border); max-width: 40px; }
+
+/* ── Table ── */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); font-family: var(--mono); color: var(--text2); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+
+/* ── Well grid ── */
+.well-plate {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.well-plate-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 10px;
+}
+.well-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.well-btn {
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--border2);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  transition: all 0.15s;
+  padding: 0;
+  line-height: 1.2;
+}
+.well-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+.well-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.well-btn.has-data { border-color: var(--text); background: var(--text); color: #fff; }
+.well-btn.has-teer { border-color: var(--green); background: var(--green-light); color: var(--green); }
+.well-btn.active.has-teer { background: var(--green); border-color: var(--green); color: #fff; }
+.well-sub { font-size: 8px; opacity: 0.75; font-weight: 400; }
+
+</style>
+<link rel="stylesheet" href="extras.css">
+<link rel="stylesheet" href="mobile.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="localdb.js"></script>
+</head>
+<body data-mode="home">
+
+<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1;">
+  <img src="ebentar.png" style="width:3600px;height:3600px;object-fit:contain;opacity:0.12;user-select:none;">
+</div>
+
+<header>
+  <div class="logo" id="logoHome" title="Back to start" style="cursor:pointer">
+    <img src="ebentar.png" style="width:32px;height:32px;object-fit:contain;">
+    <div>
+      <div class="logo-name">TEER Analyzer</div>
+      <div class="logo-sub">Trans-Epithelial Electrical Resistance</div>
+    </div>
+  </div>
+  <nav class="menubar" id="menubar"></nav>
+  <div class="header-status">
+    <span id="statusBadge" class="status-badge">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Disconnected</span>
+    </span>
+    <select id="baudSelect" style="width:110px;height:32px;font-size:12px;">
+      <option value="9600">9600 baud</option>
+      <option value="115200">115200 baud</option>
+    </select>
+    <button class="primary" id="connectBtn" onclick="toggleConnect()">Connect</button>
+  </div>
+</header>
+
+<!-- Tab nav -->
+<div class="tab-nav">
+  <button class="tab-home-btn" id="tabHome" title="Back to start">← Home</button>
+  <button class="tab-btn active" onclick="switchTab(0)" id="tab0">
+    <span class="tab-num" id="tnum0">1</span> Setup
+  </button>
+  <button class="tab-btn" onclick="switchTab(1)" id="tab1">
+    <span class="tab-num" id="tnum1">2</span> Blank
+  </button>
+  <button class="tab-btn" onclick="switchTab(2)" id="tab2">
+    <span class="tab-num" id="tnum2">3</span> Cell Measurement
+  </button>
+  <button class="tab-btn" onclick="switchTab(3)" id="tab3">
+    <span class="tab-num" id="tnum3">4</span> TEER Results
+  </button>
+</div>
+
+<div id="scroller">
+
+<!-- ══════════ HOME ══════════ -->
+<div id="home">
+  <div class="home-inner">
+    <div class="home-hello">
+      <h1>What would you like to do?</h1>
+      <p>Start a measurement, or browse what you have saved before.</p>
+    </div>
+    <div class="home-cards">
+      <section class="home-card">
+        <div class="hc-icon">📈</div>
+        <h2>Measure</h2>
+        <p>Record the blank and the cells, then get TEER per well.</p>
+        <div class="hc-actions">
+          <button class="primary" id="hmNew">New session</button>
+          <button id="hmLoad">Load session…</button>
+        </div>
+        <button class="hc-resume" id="hmResume" style="display:none"></button>
+      </section>
+      <section class="home-card">
+        <div class="hc-icon">🗂</div>
+        <h2>View data</h2>
+        <p>Browse, edit, export and import saved sessions.</p>
+        <div class="hc-actions">
+          <button class="primary" id="hmData">Open history <span class="tab-count" id="histCount">0</span></button>
+        </div>
+      </section>
+    </div>
+    <div class="card" id="recentCard" style="display:none;">
+      <div class="card-title">🕘 Recent sessions</div>
+      <div id="recentList" class="recent-list"></div>
+    </div>
+  </div>
+</div>
+<main>
+
+<!-- ══════════ TAB 1: SETUP ══════════ -->
+<div class="tab-panel active" id="panel0">
+  <div class="card">
+    <div class="card-title">⚙ Experiment Configuration</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Session name</label>
+        <input type="text" id="inputSampleName" placeholder="Example: Caco-2 DIV14">
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="inputDate">
+      </div>
+      <div class="form-group">
+        <label>Cell type</label>
+        <input type="text" id="inputCell" list="dlCell" placeholder="Example: Caco-2">
+        <datalist id="dlCell"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Culture day (DIV)</label>
+        <input type="number" id="inputDay" min="0" step="1" placeholder="Example: 14">
+      </div>
+      <div class="form-group">
+        <label>Operator</label>
+        <input type="text" id="inputOperator" list="dlOperator" placeholder="Who is measuring">
+        <datalist id="dlOperator"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Membrane area (cm²)</label>
+        <input type="number" id="inputArea" value="1.12" step="0.01" min="0.01">
+        <div class="form-hint">Transwell 12-well = 1.12 cm² · 6-well = 4.67 cm²</div>
+      </div>
+      <div class="form-group">
+        <label>Number of wells</label>
+        <select id="inputNumWells">
+          <option value="6">6-well plate</option>
+          <option value="12">12-well plate</option>
+          <option value="24">24-well plate</option>
+          <option value="48">48-well plate</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Notes (optional)</label>
+        <input type="text" id="inputNote" placeholder="Cell condition, passage, medium, etc.">
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+      <button class="primary" onclick="saveSetup()">Save & continue →</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📶 Connection</div>
+    <div class="info-box">
+      Turn on Bluetooth and power the Arduino, then tap <strong>Connect</strong> at the top and pick the Bluetooth module. No hardware yet? Pick <strong>Demo device</strong> to try the app.
+    </div>
+    <div class="log-wrap">
+      <div class="log-header">
+        <span class="log-title">serial log</span>
+        <button class="sm" onclick="clearLog()" style="color:#666;background:transparent;border:none;">clear</button>
+      </div>
+      <div id="logBox"><p class="log-ok">Waiting for connection...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TAB 2: BLANK ══════════ -->
+<div class="tab-panel" id="panel1">
+  <div class="info-box">
+    Measure resistance <strong>without cells</strong> (membrane + medium only). Wait for stable values, select the stable region, then save the blank value.
+  </div>
+
+  <div class="metrics" id="metricsB">
+    <div class="metric highlight">
+      <div class="metric-label">R raw</div>
+      <div class="metric-value" id="bValRaw">—<span class="metric-unit"> Ω</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">EMA</div>
+      <div class="metric-value" id="bValMa" style="color:var(--blue)">—<span class="metric-unit"> Ω</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Vplateau</div>
+      <div class="metric-value" id="bValVpl">—<span class="metric-unit" style="font-size:11px"> ADC</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Data points</div>
+      <div class="metric-value" id="bValCount">0</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">Blank resistance — real-time</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span class="chart-legend">
+          <span class="legend-dot" style="background:#c0392b"></span>R raw
+          <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>EMA
+        </span>
+      </div>
+    </div>
+    <div class="chart-canvas-wrap" id="chartWrapB">
+      <canvas id="chartB"></canvas>
+      <div id="selOverlayB" style="position:absolute;top:0;bottom:0;background:rgba(33,86,201,0.1);border-left:2px solid #2156c9;border-right:2px solid #2156c9;pointer-events:none;display:none;z-index:5;"></div>
+    </div>
+    <div class="drag-hint" id="dragHintB">Click-drag on the chart to select a stable region</div>
+  </div>
+
+  <div class="toolbar">
+    <div class="range-row">
+      <div class="range-input-group">
+        <span>From index</span>
+        <input type="number" id="bRangeFrom" min="0" value="0">
+        <span>to</span>
+        <input type="number" id="bRangeTo" min="0" value="0">
+      </div>
+      <button onclick="applyRangeB()">Apply range</button>
+    </div>
+    <div class="sep"></div>
+    <button onclick="calcSelectionB()" class="primary">Calculate region average</button>
+    <button class="sm" onclick="pauseMeasure()" id="pauseBtnB">⏸ Pause</button>
+    <button onclick="clearChartB()" class="danger sm">Reset chart</button>
+  </div>
+
+  <div class="card" id="blankoResultCard" style="display:none;">
+    <div class="card-title">Selected region result</div>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:3px;">Average blank R</div>
+        <div style="font-size:32px;font-weight:700;font-family:var(--mono);color:var(--text);" id="bAvgDisplay">—</div>
+        <div style="font-size:12px;color:var(--text3);font-family:var(--mono);" id="bRangeDisplay"></div>
+      </div>
+      <div style="flex:1;"></div>
+      <button class="success" onclick="saveBlanko()">✓ Save as blank value</button>
+    </div>
+  </div>
+
+  <div id="blankoSavedBanner" style="display:none;margin-top:8px;">
+    <div class="blanko-badge">
+      ✓ Blank saved: <strong id="blankoSavedVal">—</strong> Ω
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TAB 3: CELL MEASUREMENT ══════════ -->
+<div class="tab-panel" id="panel2">
+
+  <div id="noBlankoWarn" class="info-box" style="background:var(--amber-light);border-color:#fcd28a;color:var(--amber);display:none;">
+    ⚠ Blank value not saved. Go to the Blank tab first.
+  </div>
+
+  <div id="blankoRefRow" style="display:none;margin-bottom:14px;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="blanko-badge">R blank: <strong id="blankoRefVal">—</strong> Ω</div>
+    <div class="blanko-badge" style="background:var(--surface2);border-color:var(--border);color:var(--text2);">Area: <strong id="areaRefVal">—</strong> cm²</div>
+  </div>
+
+  <div class="well-plate" id="wellPlateS">
+    <div class="well-plate-title">Select well to measure</div>
+    <div class="well-grid" id="wellGridS"></div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric highlight">
+      <div class="metric-label">R raw</div>
+      <div class="metric-value" id="sValRaw">—<span class="metric-unit"> Ω</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">EMA</div>
+      <div class="metric-value" id="sValMa" style="color:var(--blue)">—<span class="metric-unit"> Ω</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Vplateau</div>
+      <div class="metric-value" id="sValVpl">—<span class="metric-unit" style="font-size:11px"> ADC</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Data points</div>
+      <div class="metric-value" id="sValCount">0</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">Cell resistance — real-time</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span class="chart-legend">
+          <span class="legend-dot" style="background:#c0392b"></span>R raw
+          <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>EMA
+        </span>
+        <button class="sm" onclick="pauseMeasure()" id="pauseBtn">⏸ Pause</button>
+        <button class="sm danger" onclick="clearChartS()">Reset</button>
+        <button class="sm success" onclick="exportExcel()">↓ Excel</button>
+      </div>
+    </div>
+    <div class="chart-canvas-wrap" id="chartWrapS">
+      <canvas id="chartS"></canvas>
+      <div id="selOverlayS" style="position:absolute;top:0;bottom:0;background:rgba(33,86,201,0.1);border-left:2px solid #2156c9;border-right:2px solid #2156c9;pointer-events:none;display:none;z-index:5;"></div>
+    </div>
+    <div class="drag-hint" id="dragHintS">Click-drag on the chart to select stable region → calculate TEER</div>
+  </div>
+
+  <div class="toolbar">
+    <div class="range-row">
+      <div class="range-input-group">
+        <span>From index</span>
+        <input type="number" id="sRangeFrom" min="0" value="0">
+        <span>to</span>
+        <input type="number" id="sRangeTo" min="0" value="0">
+      </div>
+      <button onclick="applyRangeS()">Apply range</button>
+    </div>
+    <div class="sep"></div>
+    <button class="primary" onclick="calcTEER()">Calculate TEER from region</button>
+  </div>
+
+  <div id="teerPreview" style="display:none;" class="card">
+    <div class="card-title">TEER preview from selected region</div>
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+      <div style="font-size:36px;font-weight:700;font-family:var(--mono);color:var(--blue);" id="teerPreviewVal">—</div>
+      <div style="font-size:16px;color:var(--text2);">Ω·cm²</div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);font-family:var(--mono);margin-top:6px;" id="teerPreviewFormula"></div>
+    <div style="margin-top:12px;">
+      <button class="success" onclick="saveTEERResult()">✓ Save to results</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TAB 4: RESULTS ══════════ -->
+<div class="tab-panel" id="panel3">
+
+  <div id="noResultWarn" class="info-box" style="background:var(--amber-light);border-color:#fcd28a;color:var(--amber);">
+    No results saved yet. Perform cell measurements and save TEER values from the previous tab.
+  </div>
+
+  <div id="resultMain" style="display:none;">
+    <div class="well-plate">
+      <div class="well-plate-title">Select a well to view details</div>
+      <div class="well-grid" id="wellGridR"></div>
+    </div>
+
+    <div id="resultWellDetail">
+      <div class="result-card">
+        <div style="font-size:11px;color:#4a6cbf;font-weight:600;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px;" id="resultSampleLabel">—</div>
+        <div class="result-big" id="resultTEER">—<span class="result-unit"> Ω·cm²</span></div>
+        <div class="result-formula" id="resultFormula"></div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-header">
+          <span class="chart-title" id="resultChartTitle">Measurement data</span>
+          <span class="chart-legend">
+            <span class="legend-dot" style="background:#c0392b"></span>R raw
+            <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>EMA
+          </span>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="chartR"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="success" onclick="exportResultExcel()">↓ Export Excel</button>
+      <button onclick="clearResults()" class="danger">Clear all results</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════ TAB 5: HISTORY ══════════ -->
+<div class="tab-panel" id="panel4">
+  <div class="hist-top">
+    <div class="hist-top-title"><button class="sm" id="hdHome" style="margin-right:12px">← Home</button>Saved sessions<span class="hist-top-sub" id="histSummary"></span></div>
+    <div class="hist-top-actions">
+      <button id="btnImport">↑ Import data…</button>
+      <button id="btnBackup">↓ Backup (JSON)</button>
+      <button id="btnExportAll">↓ Excel summary</button>
+    </div>
+  </div>
+  <div class="hist-wrap">
+    <aside class="hist-side">
+      <div class="hist-filters">
+        <input type="search" id="histSearch" placeholder="Search name, cell, operator, notes…">
+        <div class="row2">
+          <input type="date" id="histFrom" title="From date">
+          <input type="date" id="histTo" title="To date">
+        </div>
+        <div class="hf-row2"><button class="sm" id="histSelToggle">☑ Select</button></div>
+        <select id="histSort">
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+          <option value="name">Name A–Z</option>
+          <option value="teer">Highest TEER</option>
+        </select>
+      </div>
+      <div class="hist-bulk" id="histBulk" style="display:none;">
+        <span id="histBulkN">0 selected</span>
+        <button class="sm" id="histBulkAll">All shown</button>
+        <button class="sm danger" id="histBulkDel" disabled>Delete</button>
+      </div>
+      <div class="hist-list" id="histList"></div>
+    </aside>
+    <section class="hist-main">
+      <div class="hist-placeholder" id="histPlaceholder"></div>
+      <div id="histDetail" style="display:none;">
+        <div class="card">
+          <div class="hd-head">
+            <div>
+              <div class="hd-title" id="hdTitle"></div>
+              <div class="hd-sub" id="hdSub"></div>
+            </div>
+            <div class="hd-actions">
+              <button class="sm primary" id="hdContinue">Continue measuring</button>
+              <button class="sm" id="hdReuse">Reuse settings</button>
+              <button class="sm" id="hdExcel">↓ Excel</button>
+              <button class="sm danger" id="hdDelete">Delete</button>
+            </div>
+          </div>
+          <div class="metrics" id="hdMetrics"></div>
+          <div class="form-grid">
+            <div class="form-group"><label>Session name</label><input type="text" id="hdName"></div>
+            <div class="form-group"><label>Date</label><input type="date" id="hdDate"></div>
+            <div class="form-group"><label>Cell type</label><input type="text" id="hdCell" list="dlCell"></div>
+            <div class="form-group"><label>Culture day (DIV)</label><input type="number" id="hdDay" min="0" step="1"></div>
+            <div class="form-group"><label>Operator</label><input type="text" id="hdOperator" list="dlOperator"></div>
+            <div class="form-group"><label>Membrane area (cm²)</label><input type="number" id="hdArea" disabled></div>
+          </div>
+          <div class="form-group"><label>Notes</label><input type="text" id="hdNote"></div>
+          <div class="hd-save-row">
+            <span class="hd-dirty" id="hdDirty"></span>
+            <button class="sm" id="hdDiscard" style="display:none;">Discard</button>
+            <button class="primary sm" id="hdSave" disabled>Save changes</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Blank</div>
+          <table class="tbl-click" id="hdBlankTbl"></table>
+        </div>
+        <div class="card">
+          <div class="card-title">Cell results</div>
+          <table class="tbl-click" id="hdTeerTbl"></table>
+          <div class="tbl-note" id="hdTeerNote"></div>
+        </div>
+        <div class="chart-wrap" id="hdChartWrap">
+          <div class="chart-header">
+            <span class="chart-title" id="hdChartTitle">Raw data</span>
+            <span class="chart-legend">
+              <span class="legend-dot" style="background:#c0392b"></span>R raw
+              <span class="legend-dot" style="background:#2156c9;margin-left:10px"></span>EMA
+              <span class="legend-dot" style="background:#1a7a4a;margin-left:10px"></span>Selected region
+            </span>
+          </div>
+          <div class="chart-canvas-wrap" id="hdChartBox"><canvas id="hdChart"></canvas></div>
+          <div class="no-raw" id="hdNoRaw" style="display:none;">No raw data was stored for this entry (older sessions only kept the summary).</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+let sampleLabel = '';
+// ── State ──
+let port, reader, readerActive = false, paused = false;
+let blankoR = null, areaVal = 1.12;
+let activeMode = 'blanko'; // 'blanko' or 'sel'
+let selStart = { b: null, s: null };
+let selEnd   = { b: null, s: null };
+let isDragging = { b: false, s: false };
+let sesiId = null;
+
+// well state
+let numWells  = 6;
+let activeWell = 1;
+let wellsData  = {};   // { [id]: { labels, raw, ma, vpl, allData, count, selFrom, selTo, teerResult } }
+let resultsWell = 1;
+let resultsChart = null;
+
+const API = location.origin + '/api';   // dijawab localdb.js (penyimpanan di HP)
+
+const MAX = 200;
+
+// EMA: alpha = 2 / (N + 1), N = 5  →  alpha ≈ 0.333
+const EMA_N     = 5;
+const EMA_ALPHA = 2 / (EMA_N + 1);
+let bEMAPrev = null;
+
+const bLabels = [], bRaw = [], bMa = [], bCal = [];
+let bCount = 0;
+
+function getWell(id) {
+  if (!wellsData[id]) {
+    wellsData[id] = { labels: [], raw: [], ma: [], cal: [], vpl: [], allData: [], count: 0,
+                      selFrom: null, selTo: null, teerResult: null, emaPrev: null };
+  }
+  return wellsData[id];
+}
+
+function computeEMA(prev, val) {
+  if (prev === null) return val;
+  return EMA_ALPHA * val + (1 - EMA_ALPHA) * prev;
+}
+
+// ── Chart B ──
+const chartB = new Chart(document.getElementById('chartB'), {
+  type: 'line',
+  data: {
+    labels: bLabels,
+    datasets: [
+      { label: 'R raw', data: bRaw, borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+      { label: 'EMA',   data: bMa,  borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+    ]
+  },
+  options: chartOpts('Blank')
+});
+
+// ── Chart S (data swapped on well change) ──
+const chartS = new Chart(document.getElementById('chartS'), {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      { label: 'R raw', data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+      { label: 'EMA',   data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+    ]
+  },
+  options: chartOpts('Cell')
+});
+
+// ── Chart R (results per well, lazy init) ──
+function getResultsChart() {
+  if (resultsChart) return resultsChart;
+  resultsChart = new Chart(document.getElementById('chartR'), {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'R raw', data: [], borderColor: '#c0392b', borderWidth: 1.5, pointRadius: 0, tension: 0.2,  fill: false, borderDash: [4,2], spanGaps: true },
+        { label: 'EMA',   data: [], borderColor: '#2156c9', backgroundColor: 'rgba(33,86,201,0.06)', borderWidth: 2, pointRadius: 0, tension: 0.35, fill: true, spanGaps: true }
+      ]
+    },
+    options: chartOpts('Results')
+  });
+  return resultsChart;
+}
+
+function chartOpts(id) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(1) + ' Ω' }
+    }},
+    scales: {
+      x: { ticks: { maxTicksLimit: 8, font: { size: 10, family: 'DM Mono' }, color: '#9e9b93' }, grid: { color: 'rgba(0,0,0,0.04)' } },
+      y: { ticks: { font: { size: 10, family: 'DM Mono' }, color: '#9e9b93', callback: v => v.toFixed(0) + ' Ω' }, grid: { color: 'rgba(0,0,0,0.04)' } }
+    }
+  };
+}
+
+// ── Push data ──
+function pushData(raw, cal, vpl) {
+  if (paused) return;
+  const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+
+  if (activeMode === 'blanko') {
+    bCount++;
+    const ma = computeEMA(bEMAPrev, raw);
+    bEMAPrev = ma;
+    if (bLabels.length >= MAX) { bLabels.shift(); bRaw.shift(); bMa.shift(); bCal.shift(); }
+    bLabels.push(bCount);
+    bRaw.push(raw);
+    bMa.push(ma > 0 ? ma : null);
+    bCal.push(cal > 0 ? cal : null);
+    chartB.update('none');
+    document.getElementById('bValRaw').innerHTML = raw.toFixed(1) + '<span class="metric-unit"> Ω</span>';
+    document.getElementById('bValMa').innerHTML  = ma.toFixed(1)  + '<span class="metric-unit"> Ω</span>';
+    document.getElementById('bValVpl').innerHTML = vpl.toFixed(1) + '<span class="metric-unit" style="font-size:11px"> ADC</span>';
+    document.getElementById('bValCount').textContent = bCount;
+  } else {
+    const w = getWell(activeWell);
+    w.count++;
+    const ma = computeEMA(w.emaPrev, raw);
+    w.emaPrev = ma;
+    if (w.labels.length >= MAX) { w.labels.shift(); w.raw.shift(); w.ma.shift(); w.cal.shift(); w.vpl.shift(); w.allData.shift(); }
+    w.labels.push(w.count);
+    w.raw.push(raw > 0 ? raw : null);
+    w.ma.push(ma > 0 ? ma : null);
+    w.cal.push(cal > 0 ? cal : null);
+    w.vpl.push(vpl);
+    w.allData.push({ time: t, idx: w.count, R_raw: raw, R_cal: cal, R_EMA: ma, Vplateau: vpl });
+    chartS.update('none');
+    document.getElementById('sValRaw').innerHTML = raw.toFixed(1) + '<span class="metric-unit"> Ω</span>';
+    document.getElementById('sValMa').innerHTML  = ma.toFixed(1)  + '<span class="metric-unit"> Ω</span>';
+    document.getElementById('sValVpl').innerHTML = vpl.toFixed(1) + '<span class="metric-unit" style="font-size:11px"> ADC</span>';
+    document.getElementById('sValCount').textContent = w.count;
+    renderWellGrid('wellGridS', activeWell, id => selectWell(id));
+  }
+}
+
+function parseLine(line) {
+  line = line.replace(/\r/g,'').trim();
+  if (!line) return;
+  // Primary format: R_raw=x Ohm | R_cal=x Ohm | MovAvg_cal=x Ohm | Vplateau=x
+  let m = line.match(/R_raw=([\d.]+)\s*Ohm\s*\|\s*R_cal=(-?[\d.]+)\s*Ohm.*Vplateau=([\d.]+)/);
+  if (m) { pushData(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])); return; }
+  // Legacy: R_raw:x,R_ma:x,Vpl:x
+  m = line.match(/R_raw:([\d.]+),R_ma:([\d.]+),Vpl:([\d.]+)/);
+  if (m) { pushData(parseFloat(m[1]), 0, parseFloat(m[3])); return; }
+  // Legacy: R_raw=x Ohm | MovAvg=x Ohm | Vplateau=x
+  m = line.match(/R_raw=([\d.]+)\s*Ohm.*MovAvg=([\d.]+)\s*Ohm.*Vplateau=([\d.]+)/);
+  if (m) { pushData(parseFloat(m[1]), 0, parseFloat(m[3])); return; }
+}
+
+// ── Serial ──
+async function toggleConnect() {
+  if (port) {
+    readerActive = false;
+    try { await reader.cancel(); } catch(e) {}
+    try { await port.close(); } catch(e) {}
+    port = null;
+    setStatus('idle');
+    document.getElementById('connectBtn').textContent = 'Connect';
+    document.getElementById('connectBtn').className = 'primary';
+    log('— Connection closed —');
+    return;
+  }
+  if (!(window.teerSerial || navigator.serial)) { log('Web Serial not supported. Use Chrome or Edge.', 'err'); return; }
+  try {
+    port = await (window.teerSerial || navigator.serial).requestPort();
+    const baud = parseInt(document.getElementById('baudSelect').value);
+    await port.open({ baudRate: baud });
+    setStatus('connected');
+    document.getElementById('connectBtn').textContent = 'Disconnect';
+    document.getElementById('connectBtn').className = 'danger';
+    log('— Connected at ' + baud + ' baud —', 'ok');
+    readLoop();
+  } catch(e) {
+    if (e.name === 'NotFoundError') { log('No port selected.'); setStatus('idle'); port = null; return; }
+    const busy = /open/i.test(e.message);
+    log('Failed: ' + e.message + (busy ? ' The port may be in use by another program (close the Arduino IDE Serial Monitor) or the board was unplugged.' : ''), 'err');
+    if (window.toast) toast(busy ? 'Could not open the port. Close the Arduino IDE Serial Monitor or replug the cable, then try again.' : 'Connection failed: ' + e.message, { type: 'err' });
+    setStatus('error'); port = null;
+  }
+}
+
+async function readLoop() {
+  const dec = new TextDecoderStream();
+  port.readable.pipeTo(dec.writable).catch(() => {});
+  reader = dec.readable.getReader();
+  readerActive = true;
+  let buf = '';
+  try {
+    while (readerActive) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop();
+      for (const l of lines) {
+        const t = l.trim();
+        if (t) { log(t, 'data'); parseLine(t); }
+      }
+    }
+  } catch(e) { if (readerActive) log('Error: ' + e.message, 'err'); }
+}
+
+function setStatus(state) {
+  const badge = document.getElementById('statusBadge');
+  const dot   = document.getElementById('statusDot');
+  const txt   = document.getElementById('statusText');
+  badge.className = 'status-badge';
+  dot.className   = 'status-dot';
+  if (state === 'connected') { badge.classList.add('connected'); dot.classList.add('pulse'); txt.textContent = 'Connected'; }
+  else if (state === 'error') { badge.classList.add('error'); txt.textContent = 'Failed'; }
+  else { txt.textContent = 'Disconnected'; }
+}
+
+function log(msg, type) {
+  const box = document.getElementById('logBox');
+  const p = document.createElement('p');
+  p.className = type === 'ok' ? 'log-ok' : type === 'err' ? 'log-err' : type === 'data' ? 'log-data' : '';
+  p.textContent = msg;
+  box.appendChild(p);
+  box.scrollTop = box.scrollHeight;
+  if (box.children.length > 80) box.removeChild(box.firstChild);
+}
+
+function clearLog() { document.getElementById('logBox').innerHTML = ''; }
+
+// ── Well management ──
+function wellGridCols(n) {
+  if (n <= 6) return 3;
+  if (n <= 12) return 4;
+  if (n <= 24) return 6;
+  if (n <= 48) return 8;
+  return 12;
+}
+
+function renderWellGrid(containerId, activeId, onClickFn) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const cols = wellGridCols(numWells);
+  container.style.display = 'grid';
+  container.style.gridTemplateColumns = `repeat(${cols}, 46px)`;
+  container.style.gap = '7px';
+  container.innerHTML = '';
+  for (let i = 1; i <= numWells; i++) {
+    const w  = wellsData[i];
+    const btn = document.createElement('button');
+    btn.className = 'well-btn';
+    if (i === activeId) btn.classList.add('active');
+    if (w && w.teerResult) btn.classList.add('has-teer');
+    else if (w && w.count > 0) btn.classList.add('has-data');
+    btn.innerHTML = `<span>${i}</span><span class="well-sub">${w && w.teerResult ? '✓' : w && w.count > 0 ? '●' : ''}</span>`;
+    btn.onclick = () => onClickFn(i);
+    container.appendChild(btn);
+  }
+}
+
+function selectWell(id) {
+  activeWell = id;
+  const w = getWell(id);
+  chartS.data.labels           = w.labels;
+  chartS.data.datasets[0].data = w.raw;
+  chartS.data.datasets[1].data = w.ma;
+  chartS.update('none');
+  document.getElementById('sValRaw').innerHTML   = '—<span class="metric-unit"> Ω</span>';
+  document.getElementById('sValMa').innerHTML    = '—<span class="metric-unit"> Ω</span>';
+  document.getElementById('sValVpl').innerHTML   = '—<span class="metric-unit" style="font-size:11px"> ADC</span>';
+  document.getElementById('sValCount').textContent = w.count;
+  selStart.s = w.selFrom; selEnd.s = w.selTo;
+  document.getElementById('selOverlayS').style.display = 'none';
+  document.getElementById('teerPreview').style.display = 'none';
+  renderWellGrid('wellGridS', id, id2 => selectWell(id2));
+}
+
+function selectResultsWell(id) {
+  resultsWell = id;
+  const w = wellsData[id];
+  renderWellGrid('wellGridR', id, id2 => selectResultsWell(id2));
+  const detail = document.getElementById('resultWellDetail');
+  if (!w || (!w.teerResult && w.count === 0)) {
+    detail.style.display = 'none';
+    return;
+  }
+  detail.style.display = 'block';
+  document.getElementById('resultChartTitle').textContent = `Well ${id} — measurement data`;
+  const rc = getResultsChart();
+  rc.data.labels           = [...w.labels];
+  rc.data.datasets[0].data = [...w.raw];
+  rc.data.datasets[1].data = [...w.ma];
+  rc.update();
+  const name = sampleLabel || 'Sample';
+  document.getElementById('resultSampleLabel').textContent = `${name} — Well ${id}`;
+  if (w.teerResult) {
+    const d = w.teerResult;
+    document.getElementById('resultTEER').innerHTML = d.teer.toFixed(2) + ' ± ' + (d.teerSd || 0).toFixed(2) + '<span class="result-unit"> Ω·cm²</span>';
+    document.getElementById('resultFormula').textContent =
+      '(' + d.avgR.toFixed(1) + ' ± ' + (d.sdR||0).toFixed(1) + ' − ' + blankoR.toFixed(1) + ') × ' + areaVal.toFixed(2) +
+      ' = ' + d.teer.toFixed(2) + ' Ω·cm²';
+  } else {
+    document.getElementById('resultTEER').innerHTML = '— <span class="result-unit">not yet calculated</span>';
+    document.getElementById('resultFormula').textContent = '';
+  }
+}
+
+// ── Tabs ──
+function switchTab(i) {
+  document.querySelectorAll('.tab-panel').forEach((p, j) => p.classList.toggle('active', i === j));
+  document.querySelectorAll('.tab-btn').forEach((b, j) => b.classList.toggle('active', i === j));
+  if (i === 1) activeMode = 'blanko';
+  else if (i === 2) {
+    activeMode = 'sel';
+    if (!blankoR) { document.getElementById('noBlankoWarn').style.display = 'block'; }
+    else {
+      document.getElementById('noBlankoWarn').style.display = 'none';
+      document.getElementById('blankoRefRow').style.display = 'flex';
+      document.getElementById('blankoRefVal').textContent = blankoR.toFixed(1);
+      document.getElementById('areaRefVal').textContent   = areaVal.toFixed(2);
+    }
+    renderWellGrid('wellGridS', activeWell, id => selectWell(id));
+  }
+  if (i === 3) refreshResults();
+  if (i === 4 && window.historyShow) historyShow();
+}
+
+// ── Setup ──
+async function saveSetup() {
+  areaVal   = parseFloat(document.getElementById('inputArea').value) || 1.12;
+  numWells  = parseInt(document.getElementById('inputNumWells').value) || 6;
+  wellsData = {};
+  activeWell = 1;
+  selectWell(1);   // ikat grafik sel ke data well yang baru
+  const f = readSetupFields();
+  const nama = f.nama_sampel;
+  sampleLabel = nama;
+  try {
+    const res = await fetch(`${API}/sesi`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...f, area_cm2: areaVal, jumlah_well: numWells })
+    });
+    const data = await res.json();
+    sesiId = data.id;
+    log(`Session created (ID: ${sesiId}) — ${nama}`, 'ok');
+    if (window.histLoad) histLoad();
+  } catch (e) {
+    log('Backend not connected — data will not be saved. (' + e.message + ')', 'err');
+  }
+  document.getElementById('tnum0').textContent = '✓';
+  document.getElementById('tab0').classList.add('done');
+  switchTab(1);
+}
+
+// ── Drag selection — shared logic ──
+function indexToPx(canvas, idx, key) {
+  const labels = key === 'b' ? bLabels : getWell(activeWell).labels;
+  const total  = labels.length;
+  const chart  = key === 'b' ? chartB : chartS;
+  const area   = chart.chartArea;
+  if (!area || total === 0) return 0;
+  if (total === 1) return area.left;
+  return area.left + (idx / (total - 1)) * (area.right - area.left);
+}
+
+function initDrag(canvasId, overlayId, key, fromId, toId) {
+  const canvas  = document.getElementById(canvasId);
+  const overlay = document.getElementById(overlayId);
+  let dragX0 = 0;
+
+  canvas.style.cursor = 'crosshair';
+
+  canvas.addEventListener('mousedown', e => {
+    const labels = key === 'b' ? bLabels : getWell(activeWell).labels;
+    if (labels.length === 0) return;
+    const chart = key === 'b' ? chartB : chartS;
+    const area  = chart.chartArea;
+    if (!area) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    dragX0 = Math.max(area.left, Math.min(area.right, x));
+    isDragging[key] = true;
+    overlay.style.display = 'block';
+    overlay.style.left  = dragX0 + 'px';
+    overlay.style.width = '0px';
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!isDragging[key]) return;
+    const chart = key === 'b' ? chartB : chartS;
+    const area  = chart.chartArea;
+    if (!area) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const xClamped = Math.max(area.left, Math.min(area.right, x));
+    const x0 = Math.min(dragX0, xClamped);
+    const x1 = Math.max(dragX0, xClamped);
+
+    const i0 = pxToIndex(canvas, x0, key);
+    const i1 = pxToIndex(canvas, x1, key);
+
+    const px0 = indexToPx(canvas, i0, key);
+    const px1 = indexToPx(canvas, i1, key);
+    overlay.style.left  = px0 + 'px';
+    overlay.style.width = (px1 - px0) + 'px';
+
+    selStart[key] = i0;
+    selEnd[key]   = i1;
+    document.getElementById(fromId).value = i0;
+    document.getElementById(toId).value   = i1;
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!isDragging[key]) return;
+    isDragging[key] = false;
+    if (key === 'b') calcSelectionB();
+    else calcSelectionS();
+  });
+}
+
+function pxToIndex(canvas, px, key) {
+  const labels = key === 'b' ? bLabels : getWell(activeWell).labels;
+  const total  = labels.length;
+  if (total === 0) return 0;
+  const chart  = key === 'b' ? chartB : chartS;
+  const area   = chart.chartArea;
+  if (!area) return 0;
+  const ratio  = Math.max(0, Math.min(1, (px - area.left) / (area.right - area.left)));
+  return Math.round(ratio * (total - 1));
+}
+
+function applyRangeB() {
+  const f = parseInt(document.getElementById('bRangeFrom').value);
+  const t = parseInt(document.getElementById('bRangeTo').value);
+  selStart.b = f; selEnd.b = t;
+  updateOverlayFromIndex('chartB', 'selOverlayB', 'b', f, t);
+  calcSelectionB();
+}
+
+function applyRangeS() {
+  const f = parseInt(document.getElementById('sRangeFrom').value);
+  const t = parseInt(document.getElementById('sRangeTo').value);
+  selStart.s = f; selEnd.s = t;
+  updateOverlayFromIndex('chartS', 'selOverlayS', 's', f, t);
+  calcSelectionS();
+}
+
+function updateOverlayFromIndex(canvasId, overlayId, key, from, to) {
+  const chart   = key === 'b' ? chartB : chartS;
+  const overlay = document.getElementById(overlayId);
+  const area    = chart.chartArea;
+  if (!area) return;
+  const labels  = key === 'b' ? bLabels : getWell(activeWell).labels;
+  const total   = labels.length;
+  if (total === 0) return;
+  if (total === 1) { overlay.style.display = 'block'; overlay.style.left = area.left + 'px'; overlay.style.width = '0px'; return; }
+  const x0 = area.left + (from / (total - 1)) * (area.right - area.left);
+  const x1 = area.left + (to   / (total - 1)) * (area.right - area.left);
+  overlay.style.display = 'block';
+  overlay.style.left    = x0 + 'px';
+  overlay.style.width   = (x1 - x0) + 'px';
+}
+
+function stdDev(arr, avg) {
+  if (arr.length < 2) return 0;
+  return Math.sqrt(arr.reduce((s, v) => s + (v - avg) ** 2, 0) / (arr.length - 1));
+}
+
+function calcSelectionB() {
+  const f = selStart.b ?? 0;
+  const t = selEnd.b   ?? bMa.length - 1;
+  if (bMa.length === 0 || f > t) return;
+  const slice = bMa.slice(f, t + 1).filter(v => v > 0);
+  if (slice.length === 0) return;
+  const avg = slice.reduce((a, b) => a + b, 0) / slice.length;
+  const sd  = stdDev(slice, avg);
+  document.getElementById('bAvgDisplay').innerHTML =
+    avg.toFixed(2) + ' <span style="font-size:18px;color:var(--text2)">± ' + sd.toFixed(2) + '</span> Ω';
+  document.getElementById('bRangeDisplay').textContent = 'Index ' + f + ' — ' + t + '  (n=' + slice.length + ')';
+  document.getElementById('blankoResultCard').style.display = 'block';
+  document.getElementById('blankoResultCard')._avg  = avg;
+  document.getElementById('blankoResultCard')._sd   = sd;
+  document.getElementById('blankoResultCard')._idxF = f;
+  document.getElementById('blankoResultCard')._idxT = t;
+  document.getElementById('blankoResultCard')._n    = slice.length;
+}
+
+function calcSelectionS() {
+  const wMa = getWell(activeWell).ma;
+  const f = selStart.s ?? 0;
+  const t = selEnd.s   ?? wMa.length - 1;
+  if (wMa.length === 0 || f > t) return;
+  const slice = wMa.slice(f, t + 1).filter(v => v > 0);
+  if (slice.length === 0) return;
+  const avgR = slice.reduce((a, b) => a + b, 0) / slice.length;
+  const sdR  = stdDev(slice, avgR);
+  document.getElementById('sRangeFrom').value = f;
+  document.getElementById('sRangeTo').value   = t;
+  calcTEERFromAvg(avgR, sdR, f, t, slice.length);
+}
+
+function calcTEER() { calcSelectionS(); }
+
+function calcTEERFromAvg(avgR, sdR, f, t, n) {
+  if (!blankoR) { alert('Save the blank value first in the Blank tab.'); return; }
+  const teer   = (avgR - blankoR) * areaVal;
+  const teerSd = sdR * areaVal;
+  document.getElementById('teerPreviewVal').innerHTML =
+    teer.toFixed(2) + '<span style="font-size:18px;font-weight:400;color:var(--text2)"> ± ' + teerSd.toFixed(2) + '</span>';
+  document.getElementById('teerPreviewFormula').textContent =
+    '(' + avgR.toFixed(1) + ' ± ' + sdR.toFixed(1) + ' − ' + blankoR.toFixed(1) + ') × ' + areaVal.toFixed(2) +
+    ' = ' + teer.toFixed(2) + ' ± ' + teerSd.toFixed(2) + ' Ω·cm²   |   index ' + f + '–' + t + '  (n=' + n + ')';
+  document.getElementById('teerPreview').style.display = 'block';
+  document.getElementById('teerPreview')._data = { avgR, sdR, teer, teerSd, f, t, n, wellId: activeWell };
+}
+
+async function saveBlanko() {
+  const avg  = document.getElementById('blankoResultCard')._avg;
+  const sd   = document.getElementById('blankoResultCard')._sd || 0;
+  const card = document.getElementById('blankoResultCard');
+  if (!avg) return;
+  blankoR = avg;
+  document.getElementById('blankoSavedBanner').style.display = 'block';
+  document.getElementById('blankoSavedVal').textContent = avg.toFixed(2) + ' ± ' + sd.toFixed(2);
+  document.getElementById('tnum1').textContent = '✓';
+  document.getElementById('tab1').classList.add('done');
+  log('Blank saved: ' + avg.toFixed(2) + ' ± ' + sd.toFixed(2) + ' Ω', 'ok');
+
+  if (!sesiId) return;
+  try {
+    await fetch(`${API}/blanko`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sesi_id: sesiId,
+        r_avg: avg, r_sd: sd,
+        idx_dari: card._idxF || 0,
+        idx_sampai: card._idxT || 0,
+        n: card._n || 0
+      })
+    });
+    if (bRaw.length > 0) {
+      const data = bRaw.map((r, i) => ({ idx: i+1, r_raw: r, r_ema: bMa[i] || 0, vplateau: 0 }));
+      await fetch(`${API}/rawdata`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sesi_id: sesiId, mode: 'blank', data })
+      });
+    }
+  } catch (e) { log('Failed to save blank to backend: ' + e.message, 'err'); }
+}
+
+async function saveTEERResult() {
+  const d = document.getElementById('teerPreview')._data;
+  if (!d) return;
+  const wid  = d.wellId || activeWell;
+  const w    = getWell(wid);
+  w.teerResult = { avgR: d.avgR, sdR: d.sdR, teer: d.teer, teerSd: d.teerSd, f: d.f, t: d.t, n: d.n };
+  log('TEER well ' + wid + ' saved: ' + d.teer.toFixed(2) + ' ± ' + (d.teerSd || 0).toFixed(2) + ' Ω·cm²', 'ok');
+  renderWellGrid('wellGridS', activeWell, id => selectWell(id));
+  document.getElementById('tnum2').textContent = '✓';
+  document.getElementById('tab2').classList.add('done');
+
+  if (sesiId) {
+    try {
+      await fetch(`${API}/teer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sesi_id: sesiId, well_id: wid,
+          r_sel: d.avgR, r_sel_sd: d.sdR || 0,
+          r_blanko: blankoR, area_cm2: areaVal,
+          teer: d.teer, teer_sd: d.teerSd || 0,
+          idx_dari: d.f, idx_sampai: d.t, n: d.n
+        })
+      });
+      if (w.allData.length > 0) {
+        const data = w.allData.map(r => ({ idx: r.idx, r_raw: r.R_raw, r_ema: r.R_EMA, vplateau: r.Vplateau }));
+        await fetch(`${API}/rawdata`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sesi_id: sesiId, well_id: wid, mode: 'cell', data })
+        });
+      }
+    } catch (e) { log('Failed to save TEER to backend: ' + e.message, 'err'); }
+  }
+  switchTab(3);
+}
+
+function refreshResults() {
+  const noWarn = document.getElementById('noResultWarn');
+  const main   = document.getElementById('resultMain');
+  const anyData = Object.values(wellsData).some(w => w.count > 0 || w.teerResult);
+  if (!anyData) { noWarn.style.display = 'block'; main.style.display = 'none'; return; }
+  noWarn.style.display = 'none';
+  main.style.display   = 'block';
+  renderWellGrid('wellGridR', resultsWell, id => selectResultsWell(id));
+  selectResultsWell(resultsWell);
+}
+
+function clearResults() {
+  if (!confirm('Delete all results?')) return;
+  Object.values(wellsData).forEach(w => { w.teerResult = null; });
+  refreshResults();
+}
+
+// ── Clear & pause ──
+function clearChartB() {
+  bLabels.length = 0; bRaw.length = 0; bMa.length = 0; bCal.length = 0; bCount = 0;
+  bEMAPrev = null;
+  chartB.update();
+  document.getElementById('selOverlayB').style.display = 'none';
+  document.getElementById('blankoResultCard').style.display = 'none';
+}
+
+function clearChartS() {
+  const w = getWell(activeWell);
+  w.labels.length = 0; w.raw.length = 0; w.ma.length = 0; w.cal.length = 0;
+  w.vpl.length = 0; w.allData.length = 0; w.count = 0;
+  w.selFrom = null; w.selTo = null; w.emaPrev = null;
+  chartS.data.labels           = w.labels;
+  chartS.data.datasets[0].data = w.raw;
+  chartS.data.datasets[1].data = w.ma;
+  chartS.update();
+  document.getElementById('selOverlayS').style.display = 'none';
+  document.getElementById('teerPreview').style.display = 'none';
+  renderWellGrid('wellGridS', activeWell, id => selectWell(id));
+}
+
+function pauseMeasure() {
+  paused = !paused;
+  const label = paused ? '▶ Resume' : '⏸ Pause';
+  document.getElementById('pauseBtn').textContent  = label;
+  document.getElementById('pauseBtnB').textContent = label;
+}
+
+// ── Export ──
+function exportExcel() {
+  const w = getWell(activeWell);
+  if (w.allData.length === 0) { alert('No data in well ' + activeWell + '.'); return; }
+  const ws = XLSX.utils.json_to_sheet(w.allData, { header: ['idx','time','R_raw','R_EMA','Vplateau'] });
+  ws['!cols'] = [{wch:6},{wch:20},{wch:12},{wch:12},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Well ' + activeWell);
+  XLSX.writeFile(wb, 'TEER_well' + activeWell + '_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+function exportResultExcel() {
+  const rows = [];
+  for (let i = 1; i <= numWells; i++) {
+    const w = wellsData[i];
+    if (!w || !w.teerResult) continue;
+    const d = w.teerResult;
+    rows.push({
+      well: i,
+      R_cell: d.avgR.toFixed(2) + ' ± ' + (d.sdR||0).toFixed(2),
+      R_blank: blankoR ? blankoR.toFixed(2) : '—',
+      area_cm2: areaVal.toFixed(2),
+      TEER: d.teer.toFixed(2) + ' ± ' + (d.teerSd||0).toFixed(2),
+      n: d.n
+    });
+  }
+  if (rows.length === 0) { alert('No TEER results yet.'); return; }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:6},{wch:14},{wch:12},{wch:10},{wch:16},{wch:6}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'TEER Results');
+  XLSX.writeFile(wb, 'TEER_results_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+// ── Init drag on both charts ──
+initDrag('chartB', 'selOverlayB', 'b', 'bRangeFrom', 'bRangeTo');
+initDrag('chartS', 'selOverlayS', 's', 'sRangeFrom', 'sRangeTo');
+</script>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+<script src="extras.js"></script>
+<script src="mobile.js"></script>
+<script>if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>

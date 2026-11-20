@@ -1,0 +1,9 @@
+{
+  "appId": "id.ac.itb.teer.mobile",
+  "appName": "TEER Analyzer",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "BluetoothLe": { "displayStrings": { "scanning": "Looking for the Bluetooth module…", "cancel": "Cancel", "availableDevices": "Bluetooth devices", "noDeviceFound": "No module found" } }
+  }
+}
